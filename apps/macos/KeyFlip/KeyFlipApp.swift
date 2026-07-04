@@ -40,7 +40,11 @@ final class AppState: ObservableObject {
     func refreshPermissions() {
         PermissionsManager.logStatus()
         if PermissionsManager.allGranted {
-            isMonitoring = HotkeyMonitor.shared.start()
+            if HotkeyMonitor.shared.isRunning {
+                isMonitoring = true
+            } else {
+                isMonitoring = HotkeyMonitor.shared.start()
+            }
         } else {
             HotkeyMonitor.shared.stop()
             isMonitoring = false
@@ -50,6 +54,7 @@ final class AppState: ObservableObject {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var permissionTimer: Timer?
+    private var lastAllGranted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -72,7 +77,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func refreshMonitors() {
-        NotificationCenter.default.post(name: .keyFlipPermissionsChanged, object: nil)
+        let granted = PermissionsManager.allGranted
+        let needsRestart = granted && !HotkeyMonitor.shared.isRunning
+        if granted != lastAllGranted || needsRestart {
+            lastAllGranted = granted
+            NotificationCenter.default.post(name: .keyFlipPermissionsChanged, object: nil)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -121,6 +131,12 @@ struct KeyFlipMenuView: View {
 
             Button("Refresh permissions") {
                 appState.refreshPermissions()
+            }
+
+            Divider()
+
+            Button("Convert selection now") {
+                TextReplacer.shared.convertSelection()
             }
 
             Divider()

@@ -18,11 +18,10 @@ final class HotkeyMonitor: @unchecked Sendable {
 
     @discardableResult
     func start() -> Bool {
-        stop()
+        if isRunning { return true }
 
         guard PermissionsManager.hasInputMonitoring else {
             NSLog("KeyFlip: Input Monitoring permission missing")
-            isRunning = false
             return false
         }
 
@@ -42,7 +41,6 @@ final class HotkeyMonitor: @unchecked Sendable {
 
         guard let tap = createEventTap(mask: mask, callback: callback) else {
             NSLog("KeyFlip: CGEvent.tapCreate failed — restart app after granting Input Monitoring")
-            isRunning = false
             return false
         }
 
@@ -65,10 +63,16 @@ final class HotkeyMonitor: @unchecked Sendable {
         eventTap = nil
         runLoopSource = nil
         isRunning = false
+        optionDown = false
+        otherKeyWhileOption = false
     }
 
     private func createEventTap(mask: CGEventMask, callback: @escaping CGEventTapCallBack) -> CFMachPort? {
-        let locations: [CGEventTapLocation] = [.cgSessionEventTap, .cgAnnotatedSessionEventTap]
+        let locations: [CGEventTapLocation] = [
+            .cghidEventTap,
+            .cgSessionEventTap,
+            .cgAnnotatedSessionEventTap,
+        ]
         for location in locations {
             if let tap = CGEvent.tapCreate(
                 tap: location,
@@ -105,7 +109,7 @@ final class HotkeyMonitor: @unchecked Sendable {
         case .flagsChanged:
             handleFlagsChanged(event)
         case .keyDown, .keyUp:
-            if optionDown {
+            if optionDown, !isOptionKeyCode(event) {
                 otherKeyWhileOption = true
             }
         default:
@@ -115,6 +119,11 @@ final class HotkeyMonitor: @unchecked Sendable {
         return Unmanaged.passUnretained(event)
     }
 
+    private func isOptionKeyCode(_ event: CGEvent) -> Bool {
+        let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        return keyCode == Int64(kVK_Option) || keyCode == Int64(kVK_RightOption)
+    }
+
     private func handleFlagsChanged(_ event: CGEvent) {
         let flags = event.flags
         let optionPressed = flags.contains(.maskAlternate)
@@ -122,12 +131,14 @@ final class HotkeyMonitor: @unchecked Sendable {
         if optionPressed && !optionDown {
             optionDown = true
             otherKeyWhileOption = false
+            NSLog("KeyFlip: Option down")
         } else if !optionPressed && optionDown {
             let shouldConvert = !otherKeyWhileOption
             optionDown = false
             otherKeyWhileOption = false
+            NSLog("KeyFlip: Option up, convert=%d", shouldConvert ? 1 : 0)
             if shouldConvert {
-                DispatchQueue.main.async {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                     TextReplacer.shared.convertSelection()
                 }
             }
