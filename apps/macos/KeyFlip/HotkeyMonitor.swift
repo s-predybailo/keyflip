@@ -13,6 +13,8 @@ final class HotkeyMonitor: @unchecked Sendable {
     private var runLoopSource: CFRunLoopSource?
     private var optionDown = false
     private var otherKeyWhileOption = false
+    private var capturedSelection: String?
+    private var pollTimer: Timer?
 
     private init() {}
 
@@ -20,8 +22,17 @@ final class HotkeyMonitor: @unchecked Sendable {
     func start() -> Bool {
         if isRunning { return true }
 
+        if startEventTap() {
+            return true
+        }
+
+        DebugLog.write("event tap failed, falling back to modifier polling")
+        return startPolling()
+    }
+
+    private func startEventTap() -> Bool {
         guard PermissionsManager.hasInputMonitoring else {
-            NSLog("KeyFlip: Input Monitoring permission missing")
+            DebugLog.write("Input Monitoring permission missing")
             return false
         }
 
@@ -40,7 +51,7 @@ final class HotkeyMonitor: @unchecked Sendable {
         }
 
         guard let tap = createEventTap(mask: mask, callback: callback) else {
-            NSLog("KeyFlip: CGEvent.tapCreate failed — restart app after granting Input Monitoring")
+            DebugLog.write("CGEvent.tapCreate failed")
             return false
         }
 
@@ -49,11 +60,36 @@ final class HotkeyMonitor: @unchecked Sendable {
         CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
-        NSLog("KeyFlip: event tap started")
+        DebugLog.write("event tap started")
         return true
     }
 
+    private func startPolling() -> Bool {
+        guard pollTimer == nil else {
+            isRunning = true
+            return true
+        }
+
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { [weak self] _ in
+            self?.pollOptionState()
+        }
+        isRunning = true
+        DebugLog.write("modifier polling started")
+        return true
+    }
+
+    private func pollOptionState() {
+        let flags = CGEventSource.flagsState(.hidSystemState)
+        handleOptionTransition(optionPressed: flags.contains(.maskAlternate))
+    }
+
+    private func stopPolling() {
+        pollTimer?.invalidate()
+        pollTimer = nil
+    }
+
     func stop() {
+        stopPolling()
         if let tap = eventTap {
             CGEvent.tapEnable(tap: tap, enable: false)
         }
@@ -65,6 +101,7 @@ final class HotkeyMonitor: @unchecked Sendable {
         isRunning = false
         optionDown = false
         otherKeyWhileOption = false
+        capturedSelection = nil
     }
 
     private func createEventTap(mask: CGEventMask, callback: @escaping CGEventTapCallBack) -> CFMachPort? {
@@ -108,9 +145,10 @@ final class HotkeyMonitor: @unchecked Sendable {
         switch type {
         case .flagsChanged:
             handleFlagsChanged(event)
-        case .keyDown, .keyUp:
-            if optionDown, !isOptionKeyCode(event) {
+        case .keyDown:
+            if optionDown, !isModifierKeyCode(event) {
                 otherKeyWhileOption = true
+                DebugLog.write("other key while Option: keyDown keyCode=\(event.getIntegerValueField(.keyboardEventKeycode))")
             }
         default:
             break
@@ -119,28 +157,38 @@ final class HotkeyMonitor: @unchecked Sendable {
         return Unmanaged.passUnretained(event)
     }
 
-    private func isOptionKeyCode(_ event: CGEvent) -> Bool {
+    private func isModifierKeyCode(_ event: CGEvent) -> Bool {
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
-        return keyCode == Int64(kVK_Option) || keyCode == Int64(kVK_RightOption)
+        if keyCode == 0 { return true }
+        let modifiers: [Int64] = [
+            Int64(kVK_Option), Int64(kVK_RightOption),
+            Int64(kVK_Shift), Int64(kVK_RightShift),
+            Int64(kVK_Control), Int64(kVK_RightControl),
+            Int64(kVK_Command), Int64(kVK_RightCommand),
+            Int64(kVK_CapsLock), Int64(kVK_Function),
+        ]
+        return modifiers.contains(keyCode)
     }
 
     private func handleFlagsChanged(_ event: CGEvent) {
-        let flags = event.flags
-        let optionPressed = flags.contains(.maskAlternate)
+        handleOptionTransition(optionPressed: event.flags.contains(.maskAlternate))
+    }
 
+    private func handleOptionTransition(optionPressed: Bool) {
         if optionPressed && !optionDown {
             optionDown = true
             otherKeyWhileOption = false
-            NSLog("KeyFlip: Option down")
+            capturedSelection = TextReplacer.shared.readSelectedText()
+            DebugLog.write("Option down, captured=\"\(capturedSelection ?? "")\"")
         } else if !optionPressed && optionDown {
             let shouldConvert = !otherKeyWhileOption
+            let selection = capturedSelection
             optionDown = false
             otherKeyWhileOption = false
-            NSLog("KeyFlip: Option up, convert=%d", shouldConvert ? 1 : 0)
+            capturedSelection = nil
+            DebugLog.write("Option up, convert=\(shouldConvert)")
             if shouldConvert {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    TextReplacer.shared.convertSelection()
-                }
+                TextReplacer.shared.convertSelection(captured: selection)
             }
         }
     }

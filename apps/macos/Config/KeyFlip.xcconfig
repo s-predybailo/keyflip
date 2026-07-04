@@ -1,0 +1,10 @@
+// KeyFlip build settings
+// For stable Accessibility permissions, set DEVELOPMENT_TEAM in Xcode Signing settings
+// or uncomment below with your Apple Development team ID.
+
+PRODUCT_BUNDLE_IDENTIFIER = dev.keyflip.app
+CONFIGURATION_BUILD_DIR = $(PROJECT_DIR)/build
+ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+
+// DEVELOPMENT_TEAM = YOUR_TEAM_ID
+// CODE_SIGN_IDENTITY = Apple Development

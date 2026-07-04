@@ -12,44 +12,53 @@ final class TextReplacer: @unchecked Sendable {
 
     private init() {}
 
-    func convertSelection() {
+    func readSelectedText() -> String? {
+        fetchSelectedText()
+    }
+
+    func convertSelection(captured: String? = nil) {
         guard PermissionsManager.hasAccessibility else {
-            NSLog("KeyFlip: Accessibility permission missing")
+            DebugLog.write("Accessibility permission missing")
             return
         }
 
-        // AX and CGEvent must run on the main thread.
+        if let captured, !captured.isEmpty {
+            performConversion(with: captured)
+            return
+        }
+
         performConversion()
     }
 
-    private func performConversion() {
-        guard let selected = fetchSelectedText(), !selected.isEmpty else {
-            NSLog("KeyFlip: no selected text found")
+    private func performConversion(with selected: String? = nil) {
+        let text = selected ?? fetchSelectedText()
+        guard let selected = text, !selected.isEmpty else {
+            DebugLog.write("no selected text found")
             return
         }
 
         let converted = LayoutConverter.convert(selected)
         guard converted != selected else {
-            NSLog("KeyFlip: text unchanged after conversion")
+            DebugLog.write("text unchanged: \"\(selected)\"")
             return
         }
 
-        NSLog("KeyFlip: converting \"%@\" -> \"%@\"", selected, converted)
+        DebugLog.write("converting \"\(selected)\" -> \"\(converted)\"")
 
         if replaceSelectedText(converted) {
-            NSLog("KeyFlip: conversion succeeded")
+            DebugLog.write("conversion succeeded")
         } else {
-            NSLog("KeyFlip: conversion failed")
+            DebugLog.write("conversion failed")
         }
     }
 
     // MARK: - Read selection
 
     private func fetchSelectedText() -> String? {
-        if let text = getSelectedTextViaClipboard() {
+        if let text = getSelectedTextViaAX() {
             return text
         }
-        return getSelectedTextViaAX()
+        return getSelectedTextViaClipboard()
     }
 
     private func getSelectedTextViaAX() -> String? {
@@ -159,11 +168,13 @@ final class TextReplacer: @unchecked Sendable {
         keyUp.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
         keyDown.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: &buffer)
         keyUp.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: &buffer)
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        keyDown.post(tap: .cgSessionEventTap)
+        keyUp.post(tap: .cgSessionEventTap)
     }
 
     // MARK: - Key simulation
+
+    private static let eventPostTap: CGEventTapLocation = .cgSessionEventTap
 
     private func simulateCopy() {
         postKeyCombo(keyCode: CGKeyCode(kVK_ANSI_C), flags: .maskCommand)
@@ -183,8 +194,8 @@ final class TextReplacer: @unchecked Sendable {
         keyUp.flags = flags
         keyDown.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
         keyUp.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
-        keyDown.post(tap: .cghidEventTap)
+        keyDown.post(tap: Self.eventPostTap)
         usleep(10_000)
-        keyUp.post(tap: .cghidEventTap)
+        keyUp.post(tap: Self.eventPostTap)
     }
 }

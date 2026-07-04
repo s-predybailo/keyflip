@@ -14,13 +14,28 @@ enum PermissionsManager {
         return true
     }
 
+    static var canMonitorHotkey: Bool {
+        hasAccessibility
+    }
+
     static var allGranted: Bool {
         hasAccessibility && hasInputMonitoring
     }
 
+    static var bundlePath: String {
+        Bundle.main.bundlePath
+    }
+
     static func requestAccessibility() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        AXIsProcessTrustedWithOptions(options)
+        let trusted = AXIsProcessTrustedWithOptions(options)
+        if !trusted {
+            DebugLog.write("accessibility prompt shown, still not trusted for \(bundlePath)")
+        }
+    }
+
+    static func revealAppInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: bundlePath)])
     }
 
     static func requestInputMonitoring() {
@@ -48,7 +63,10 @@ enum PermissionsManager {
     }
 
     static func logStatus() {
-        NSLog("KeyFlip: accessibility=%d inputMonitoring=%d", hasAccessibility ? 1 : 0, hasInputMonitoring ? 1 : 0)
+        DebugLog.write(
+            "accessibility=\(hasAccessibility) inputMonitoring=\(hasInputMonitoring) " +
+            "executable=\(Bundle.main.executablePath ?? "?")"
+        )
     }
 }
 
