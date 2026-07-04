@@ -1,0 +1,10 @@
+[package]
+name = "layout-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Keyboard layout conversion core (QWERTY ↔ ЙЦУКЕН)"
+
+[lib]
+name = "layout_core"
+path = "src/lib.rs"

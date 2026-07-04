@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/layout-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/s-predybailo/keyflip"
+authors = ["KeyFlip Contributors"]
