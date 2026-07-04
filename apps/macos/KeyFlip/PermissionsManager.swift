@@ -1,7 +1,10 @@
 import AppKit
 import ApplicationServices
+import os
 
 enum PermissionsManager {
+    private static let logger = Logger(subsystem: "dev.keyflip.app", category: "permissions")
+
     static var hasAccessibility: Bool {
         AXIsProcessTrusted()
     }
@@ -11,6 +14,10 @@ enum PermissionsManager {
             return CGPreflightListenEventAccess()
         }
         return true
+    }
+
+    static var allGranted: Bool {
+        hasAccessibility && hasInputMonitoring
     }
 
     static func requestAccessibility() {
@@ -25,15 +32,28 @@ enum PermissionsManager {
     }
 
     static func openAccessibilitySettings() {
-        openSettings(pane: "Privacy_Accessibility")
+        openSettings(for: "Privacy_Accessibility")
     }
 
     static func openInputMonitoringSettings() {
-        openSettings(pane: "Privacy_ListenEvent")
+        openSettings(for: "Privacy_ListenEvent")
     }
 
-    private static func openSettings(pane: String) {
-        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
-        NSWorkspace.shared.open(url)
+    private static func openSettings(for pane: String) {
+        if #available(macOS 13.0, *) {
+            let url = URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(pane)")!
+            NSWorkspace.shared.open(url)
+        } else {
+            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
+            NSWorkspace.shared.open(url)
+        }
     }
+
+    static func logStatus() {
+        logger.info("accessibility=\(hasAccessibility, privacy: .public) inputMonitoring=\(hasInputMonitoring, privacy: .public)")
+    }
+}
+
+extension Notification.Name {
+    static let keyFlipPermissionsChanged = Notification.Name("keyFlipPermissionsChanged")
 }

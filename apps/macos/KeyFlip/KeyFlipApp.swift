@@ -15,54 +15,73 @@ struct KeyFlipApp: App {
 }
 
 final class AppState: ObservableObject {
-    @Published var isActive = false
+    @Published private(set) var isMonitoring = false
+
+    init() {
+        NotificationCenter.default.addObserver(
+            forName: .keyFlipPermissionsChanged,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.refreshPermissions()
+        }
+    }
 
     var statusIcon: String {
-        if PermissionsManager.hasAccessibility && PermissionsManager.hasInputMonitoring {
+        if PermissionsManager.allGranted && isMonitoring {
             return "character.textbox"
         }
         return "character.textbox.badge.exclamationmark"
     }
 
     func refreshPermissions() {
-        isActive = PermissionsManager.hasAccessibility && PermissionsManager.hasInputMonitoring
-        if isActive {
-            HotkeyMonitor.shared.start()
+        PermissionsManager.logStatus()
+        if PermissionsManager.allGranted {
+            isMonitoring = HotkeyMonitor.shared.start()
         } else {
             HotkeyMonitor.shared.stop()
+            isMonitoring = false
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var permissionTimer: Timer?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
-        if !PermissionsManager.hasAccessibility {
-            PermissionsManager.requestAccessibility()
-        }
-        if !PermissionsManager.hasInputMonitoring {
-            PermissionsManager.requestInputMonitoring()
-        }
+        PermissionsManager.requestAccessibility()
+        PermissionsManager.requestInputMonitoring()
 
         NotificationCenter.default.addObserver(
             self,
-            selector: #selector(applicationBecameActive),
+            selector: #selector(refreshMonitors),
             name: NSApplication.didBecomeActiveNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(refreshMonitors),
+            name: .keyFlipPermissionsChanged,
+            object: nil
+        )
 
-        startMonitorsIfAllowed()
-    }
+        refreshMonitors()
 
-    @objc private func applicationBecameActive() {
-        startMonitorsIfAllowed()
-    }
-
-    private func startMonitorsIfAllowed() {
-        if PermissionsManager.hasAccessibility && PermissionsManager.hasInputMonitoring {
-            HotkeyMonitor.shared.start()
+        // Menu bar apps often miss didBecomeActive after System Settings — poll instead.
+        permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            self?.refreshMonitors()
         }
+    }
+
+    @objc private func refreshMonitors() {
+        NotificationCenter.default.post(name: .keyFlipPermissionsChanged, object: nil)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        permissionTimer?.invalidate()
+        HotkeyMonitor.shared.stop()
     }
 }
 
@@ -71,11 +90,19 @@ struct KeyFlipMenuView: View {
 
     var body: some View {
         Group {
-            if PermissionsManager.hasAccessibility && PermissionsManager.hasInputMonitoring {
-                Text("KeyFlip is active")
-                Text("Select text and press Option (⌥)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            if PermissionsManager.allGranted {
+                if appState.isMonitoring {
+                    Text("KeyFlip is active")
+                    Text("Select text, then tap Option (⌥)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Monitoring failed to start")
+                        .font(.headline)
+                    Text("Quit and reopen KeyFlip after granting permissions.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 Text("Permissions required")
                     .font(.headline)
@@ -89,6 +116,9 @@ struct KeyFlipMenuView: View {
                         PermissionsManager.openInputMonitoringSettings()
                     }
                 }
+                Text("After granting, wait a moment or click Refresh.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Divider()

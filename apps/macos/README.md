@@ -48,8 +48,16 @@ Synthetic keyboard events are tagged so the hotkey monitor ignores them.
 
 The app is not sandboxed (required for global hotkeys). Distribute as a signed `.dmg` outside the Mac App Store.
 
-## Hotkey behavior
+## Troubleshooting
 
-Default trigger: **Option (⌥) release** — same UX as Punto Switcher.
+### Option does nothing
 
-If Option is held while pressing another key, conversion is skipped (Option shortcuts in other apps).
+1. Open the KeyFlip menu bar item — it should say **"KeyFlip is active"**. If it says **"Monitoring failed to start"**, quit KeyFlip completely (⌘Q from menu) and reopen it after granting permissions.
+2. In **System Settings → Privacy & Security**, enable KeyFlip for both **Accessibility** and **Input Monitoring**.
+3. After granting permissions, macOS often requires an **app restart** — the event tap cannot start until then.
+4. Select mistyped text **before** pressing Option (e.g. highlight `Ghbdtn`, then tap ⌥ once).
+5. Open **Console.app**, filter by `KeyFlip`, and look for log lines when pressing Option.
+
+### Permissions granted but still inactive
+
+Menu bar apps do not always receive focus when you return from System Settings. KeyFlip polls every 1.5 s automatically; you can also click **Refresh permissions** in the menu.
