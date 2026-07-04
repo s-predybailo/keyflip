@@ -18,7 +18,12 @@ enum LayoutConverter {
         ]
         for (en, ru) in pairs {
             map[en] = ru
-            map[Character(en.uppercased())] = Character(String(ru).uppercased())
+            if let enUpper = en.uppercased().first, enUpper != en {
+                let ruUpper = String(ru).uppercased()
+                if ruUpper.count == 1, let ruChar = ruUpper.first {
+                    map[enUpper] = ruChar
+                }
+            }
         }
         map["~"] = "Ё"
         return map

@@ -14,6 +14,7 @@ struct KeyFlipApp: App {
     }
 }
 
+@MainActor
 final class AppState: ObservableObject {
     @Published private(set) var isMonitoring = false
 
@@ -23,7 +24,9 @@ final class AppState: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.refreshPermissions()
+            Task { @MainActor in
+                self?.refreshPermissions()
+            }
         }
     }
 
@@ -60,16 +63,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didBecomeActiveNotification,
             object: nil
         )
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(refreshMonitors),
-            name: .keyFlipPermissionsChanged,
-            object: nil
-        )
 
         refreshMonitors()
 
-        // Menu bar apps often miss didBecomeActive after System Settings — poll instead.
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             self?.refreshMonitors()
         }
@@ -130,13 +126,7 @@ struct KeyFlipMenuView: View {
             Divider()
 
             Button("About KeyFlip") {
-                NSApplication.shared.orderFrontStandardAboutPanel(
-                    options: [
-                        .applicationName: "KeyFlip",
-                        .applicationVersion: "0.1.0",
-                        .credits: NSAttributedString(string: "Open-source Punto Switcher alternative"),
-                    ]
-                )
+                showAboutPanel()
             }
 
             Button("Quit KeyFlip") {
@@ -147,5 +137,14 @@ struct KeyFlipMenuView: View {
         .onAppear {
             appState.refreshPermissions()
         }
+    }
+
+    private func showAboutPanel() {
+        let options: [NSApplication.AboutPanelOptionKey: Any] = [
+            .applicationName: "KeyFlip",
+            .applicationVersion: "0.1.0",
+            .credits: NSAttributedString(string: "Open-source Punto Switcher alternative"),
+        ]
+        NSApplication.shared.orderFrontStandardAboutPanel(options: options)
     }
 }

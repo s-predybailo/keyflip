@@ -1,58 +1,56 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
-import os
+import CoreGraphics
 
 /// Replaces selected text in the frontmost app using AX API, clipboard read, or Unicode typing.
-final class TextReplacer {
+final class TextReplacer: @unchecked Sendable {
     static let shared = TextReplacer()
 
     /// Marker for synthetic events so HotkeyMonitor ignores them.
     static let syntheticEventUserData: Int64 = 0x4B46_4C50 // "KFLP"
 
-    private let logger = Logger(subsystem: "dev.keyflip.app", category: "text")
-
     private init() {}
 
     func convertSelection() {
         guard PermissionsManager.hasAccessibility else {
-            logger.error("Accessibility permission missing")
+            NSLog("KeyFlip: Accessibility permission missing")
             return
         }
 
-        DispatchQueue.global(qos: .userInitiated).async { [self] in
-            guard let selected = fetchSelectedText(), !selected.isEmpty else {
-                logger.warning("No selected text found")
+        DispatchQueue.global(qos: .userInitiated).async {
+            guard let selected = Self.fetchSelectedText(), !selected.isEmpty else {
+                NSLog("KeyFlip: no selected text found")
                 return
             }
 
             let converted = LayoutConverter.convert(selected)
             guard converted != selected else {
-                logger.info("Text unchanged after conversion")
+                NSLog("KeyFlip: text unchanged after conversion")
                 return
             }
 
-            logger.info("Converting \"\(selected, privacy: .public)\" -> \"\(converted, privacy: .public)\"")
+            NSLog("KeyFlip: converting \"%@\" -> \"%@\"", selected, converted)
 
-            if setSelectedTextViaAX(converted) {
-                logger.info("Replaced via Accessibility API")
+            if Self.setSelectedTextViaAX(converted) {
+                NSLog("KeyFlip: replaced via Accessibility API")
                 return
             }
 
-            typeUnicodeReplacingSelection(converted)
+            Self.typeUnicodeReplacingSelection(converted)
         }
     }
 
     // MARK: - Read selection
 
-    private func fetchSelectedText() -> String? {
+    private static func fetchSelectedText() -> String? {
         if let text = getSelectedTextViaAX(), !text.isEmpty {
             return text
         }
         return getSelectedTextViaClipboard()
     }
 
-    private func getSelectedTextViaAX() -> String? {
+    private static func getSelectedTextViaAX() -> String? {
         guard let element = focusedElement() else { return nil }
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &value)
@@ -62,7 +60,7 @@ final class TextReplacer {
         return text
     }
 
-    private func getSelectedTextViaClipboard() -> String? {
+    private static func getSelectedTextViaClipboard() -> String? {
         let pasteboard = NSPasteboard.general
         let saved = pasteboard.string(forType: .string)
 
@@ -79,20 +77,19 @@ final class TextReplacer {
     // MARK: - Write selection
 
     @discardableResult
-    private func setSelectedTextViaAX(_ text: String) -> Bool {
+    private static func setSelectedTextViaAX(_ text: String) -> Bool {
         guard let element = focusedElement() else { return false }
         let error = AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef)
         return error == .success
     }
 
-    private func typeUnicodeReplacingSelection(_ text: String) {
-        // Typing Unicode replaces the current selection in most applications.
+    private static func typeUnicodeReplacingSelection(_ text: String) {
         Thread.sleep(forTimeInterval: 0.03)
         typeUnicode(text)
-        logger.info("Replaced via Unicode typing")
+        NSLog("KeyFlip: replaced via Unicode typing")
     }
 
-    private func focusedElement() -> AXUIElement? {
+    private static func focusedElement() -> AXUIElement? {
         let systemWide = AXUIElementCreateSystemWide()
         var element: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &element)
@@ -102,7 +99,7 @@ final class TextReplacer {
 
     // MARK: - Clipboard helpers
 
-    private func restoreClipboard(_ saved: String?) {
+    private static func restoreClipboard(_ saved: String?) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         if let saved {
@@ -112,7 +109,7 @@ final class TextReplacer {
 
     // MARK: - Unicode typing
 
-    func typeUnicode(_ text: String) {
+    private static func typeUnicode(_ text: String) {
         guard let source = CGEventSource(stateID: .combinedSessionState) else { return }
 
         var buffer = Array(text.utf16)
@@ -125,8 +122,8 @@ final class TextReplacer {
 
         keyDown.flags = []
         keyUp.flags = []
-        keyDown.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
-        keyUp.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
+        keyDown.setIntegerValueField(.eventSourceUserData, value: syntheticEventUserData)
+        keyUp.setIntegerValueField(.eventSourceUserData, value: syntheticEventUserData)
         keyDown.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: &buffer)
         keyUp.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: &buffer)
         keyDown.post(tap: .cghidEventTap)
@@ -135,11 +132,11 @@ final class TextReplacer {
 
     // MARK: - Key simulation
 
-    private func simulateCopy() {
+    private static func simulateCopy() {
         postKeyCombo(keyCode: CGKeyCode(kVK_ANSI_C), flags: .maskCommand)
     }
 
-    private func postKeyCombo(keyCode: CGKeyCode, flags: CGEventFlags) {
+    private static func postKeyCombo(keyCode: CGKeyCode, flags: CGEventFlags) {
         guard let source = CGEventSource(stateID: .combinedSessionState) else { return }
         guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else {
@@ -147,8 +144,8 @@ final class TextReplacer {
         }
         keyDown.flags = flags
         keyUp.flags = flags
-        keyDown.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
-        keyUp.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventUserData)
+        keyDown.setIntegerValueField(.eventSourceUserData, value: syntheticEventUserData)
+        keyUp.setIntegerValueField(.eventSourceUserData, value: syntheticEventUserData)
         keyDown.post(tap: .cghidEventTap)
         Thread.sleep(forTimeInterval: 0.01)
         keyUp.post(tap: .cghidEventTap)

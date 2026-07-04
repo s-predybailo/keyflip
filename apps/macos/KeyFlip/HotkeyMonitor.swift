@@ -1,13 +1,11 @@
 import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
-import os
+import CoreGraphics
 
 /// Listens for Option key release and triggers layout conversion on selected text.
-final class HotkeyMonitor {
+final class HotkeyMonitor: @unchecked Sendable {
     static let shared = HotkeyMonitor()
-
-    private let logger = Logger(subsystem: "dev.keyflip.app", category: "hotkey")
 
     private(set) var isRunning = false
 
@@ -23,16 +21,18 @@ final class HotkeyMonitor {
         stop()
 
         guard PermissionsManager.hasInputMonitoring else {
-            logger.error("Input Monitoring permission missing")
+            NSLog("KeyFlip: Input Monitoring permission missing")
             isRunning = false
             return false
         }
 
-        let mask = (1 << CGEventType.flagsChanged.rawValue)
-            | (1 << CGEventType.keyDown.rawValue)
-            | (1 << CGEventType.keyUp.rawValue)
-            | (1 << CGEventType.tapDisabledByTimeout.rawValue)
-            | (1 << CGEventType.tapDisabledByUserInput.rawValue)
+        let mask = CGEventMask(
+            (1 << CGEventType.flagsChanged.rawValue)
+                | (1 << CGEventType.keyDown.rawValue)
+                | (1 << CGEventType.keyUp.rawValue)
+                | (1 << CGEventType.tapDisabledByTimeout.rawValue)
+                | (1 << CGEventType.tapDisabledByUserInput.rawValue)
+        )
 
         let callback: CGEventTapCallBack = { _, type, event, refcon in
             guard let refcon else { return Unmanaged.passUnretained(event) }
@@ -40,9 +40,8 @@ final class HotkeyMonitor {
             return monitor.handle(event: event, type: type)
         }
 
-        let tap = createEventTap(mask: mask, callback: callback)
-        guard let tap else {
-            logger.error("CGEvent.tapCreate failed — restart KeyFlip after granting Input Monitoring")
+        guard let tap = createEventTap(mask: mask, callback: callback) else {
+            NSLog("KeyFlip: CGEvent.tapCreate failed — restart app after granting Input Monitoring")
             isRunning = false
             return false
         }
@@ -52,7 +51,7 @@ final class HotkeyMonitor {
         CFRunLoopAddSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
         isRunning = true
-        logger.info("Event tap started")
+        NSLog("KeyFlip: event tap started")
         return true
     }
 
@@ -69,8 +68,8 @@ final class HotkeyMonitor {
     }
 
     private func createEventTap(mask: CGEventMask, callback: @escaping CGEventTapCallBack) -> CFMachPort? {
-        let taps: [CGEventTapLocation] = [.cgSessionEventTap, .cgAnnotatedSessionEventTap]
-        for location in taps {
+        let locations: [CGEventTapLocation] = [.cgSessionEventTap, .cgAnnotatedSessionEventTap]
+        for location in locations {
             if let tap = CGEvent.tapCreate(
                 tap: location,
                 place: .headInsertEventTap,
@@ -79,7 +78,7 @@ final class HotkeyMonitor {
                 callback: callback,
                 userInfo: Unmanaged.passUnretained(self).toOpaque()
             ) {
-                logger.info("Created event tap at \(String(describing: location), privacy: .public)")
+                NSLog("KeyFlip: event tap created")
                 return tap
             }
         }
@@ -89,12 +88,11 @@ final class HotkeyMonitor {
     private func handle(event: CGEvent, type: CGEventType) -> Unmanaged<CGEvent>? {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
-            logger.warning("Event tap disabled (\(type.rawValue, privacy: .public)), re-enabling")
+            NSLog("KeyFlip: event tap disabled, re-enabling")
             if let tap = eventTap {
                 CGEvent.tapEnable(tap: tap, enable: true)
             }
             return Unmanaged.passUnretained(event)
-
         default:
             break
         }
@@ -106,12 +104,10 @@ final class HotkeyMonitor {
         switch type {
         case .flagsChanged:
             handleFlagsChanged(event)
-
         case .keyDown, .keyUp:
             if optionDown {
                 otherKeyWhileOption = true
             }
-
         default:
             break
         }
@@ -126,16 +122,15 @@ final class HotkeyMonitor {
         if optionPressed && !optionDown {
             optionDown = true
             otherKeyWhileOption = false
-            logger.debug("Option down")
         } else if !optionPressed && optionDown {
+            let shouldConvert = !otherKeyWhileOption
             optionDown = false
-            logger.debug("Option up, otherKey=\(self.otherKeyWhileOption, privacy: .public)")
-            if !otherKeyWhileOption {
+            otherKeyWhileOption = false
+            if shouldConvert {
                 DispatchQueue.main.async {
                     TextReplacer.shared.convertSelection()
                 }
             }
-            otherKeyWhileOption = false
         }
     }
 }

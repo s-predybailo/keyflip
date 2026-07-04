@@ -1,10 +1,8 @@
 import AppKit
 import ApplicationServices
-import os
+import CoreGraphics
 
 enum PermissionsManager {
-    private static let logger = Logger(subsystem: "dev.keyflip.app", category: "permissions")
-
     static var hasAccessibility: Bool {
         AXIsProcessTrusted()
     }
@@ -50,7 +48,7 @@ enum PermissionsManager {
     }
 
     static func logStatus() {
-        logger.info("accessibility=\(hasAccessibility, privacy: .public) inputMonitoring=\(hasInputMonitoring, privacy: .public)")
+        NSLog("KeyFlip: accessibility=%d inputMonitoring=%d", hasAccessibility ? 1 : 0, hasInputMonitoring ? 1 : 0)
     }
 }
 
