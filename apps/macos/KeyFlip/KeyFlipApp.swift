@@ -6,9 +6,11 @@ struct KeyFlipApp: App {
     @StateObject private var appState = AppState()
 
     var body: some Scene {
-        MenuBarExtra("KeyFlip", systemImage: appState.statusIcon) {
+        MenuBarExtra {
             KeyFlipMenuView()
                 .environmentObject(appState)
+        } label: {
+            MenuBarIcon(isActive: appState.isActive)
         }
         .menuBarExtraStyle(.menu)
     }
@@ -17,6 +19,10 @@ struct KeyFlipApp: App {
 @MainActor
 final class AppState: ObservableObject {
     @Published private(set) var isMonitoring = false
+
+    var isActive: Bool {
+        PermissionsManager.canMonitorHotkey && HotkeyMonitor.shared.isRunning
+    }
 
     init() {
         NotificationCenter.default.addObserver(
@@ -30,25 +36,18 @@ final class AppState: ObservableObject {
         }
     }
 
-    var statusIcon: String {
-        if PermissionsManager.allGranted && isMonitoring {
-            return "character.textbox"
-        }
-        return "character.textbox.badge.exclamationmark"
-    }
-
     func refreshPermissions() {
         PermissionsManager.logStatus()
-        if PermissionsManager.allGranted {
-            if HotkeyMonitor.shared.isRunning {
-                isMonitoring = true
-            } else {
-                isMonitoring = HotkeyMonitor.shared.start()
+        if PermissionsManager.canMonitorHotkey {
+            if !HotkeyMonitor.shared.isRunning {
+                _ = HotkeyMonitor.shared.start()
             }
+            isMonitoring = HotkeyMonitor.shared.isRunning
         } else {
             HotkeyMonitor.shared.stop()
             isMonitoring = false
         }
+        objectWillChange.send()
     }
 }
 
@@ -57,10 +56,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastAllGranted = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        DebugLog.reset()
+        DebugLog.write("приложение запущено")
         NSApp.setActivationPolicy(.accessory)
 
         PermissionsManager.requestAccessibility()
         PermissionsManager.requestInputMonitoring()
+        PermissionsManager.logStatus()
 
         NotificationCenter.default.addObserver(
             self,
@@ -70,6 +72,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         refreshMonitors()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.refreshMonitors()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            self?.refreshMonitors()
+            self?.showPermissionAlertIfNeeded()
+        }
 
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             self?.refreshMonitors()
@@ -77,10 +86,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func refreshMonitors() {
-        let granted = PermissionsManager.allGranted
-        let needsRestart = granted && !HotkeyMonitor.shared.isRunning
-        if granted != lastAllGranted || needsRestart {
-            lastAllGranted = granted
+        let canStart = PermissionsManager.canMonitorHotkey
+        if canStart {
+            if !HotkeyMonitor.shared.isRunning {
+                let started = HotkeyMonitor.shared.start()
+                DebugLog.write("refreshMonitors: start=\(started) running=\(HotkeyMonitor.shared.isRunning)")
+            }
+        } else if HotkeyMonitor.shared.isRunning {
+            HotkeyMonitor.shared.stop()
+            DebugLog.write("refreshMonitors: остановлен (нет универсального доступа)")
+        } else if !PermissionsManager.hasAccessibility {
+            PermissionsManager.requestAccessibility()
+        }
+
+        if canStart != lastAllGranted {
+            lastAllGranted = canStart
             NotificationCenter.default.post(name: .keyFlipPermissionsChanged, object: nil)
         }
     }
@@ -89,6 +109,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionTimer?.invalidate()
         HotkeyMonitor.shared.stop()
     }
+
+    private func showPermissionAlertIfNeeded() {
+        guard !PermissionsManager.canMonitorHotkey else { return }
+
+        let alert = NSAlert()
+        alert.messageText = S.alertTitle
+        alert.informativeText = S.alertBody(path: Bundle.main.bundlePath)
+        alert.addButton(withTitle: S.alertReveal)
+        alert.addButton(withTitle: S.alertOpenSettings)
+        alert.addButton(withTitle: S.alertLater)
+        let response = alert.runModal()
+        if response == .alertFirstButtonReturn {
+            PermissionsManager.revealAppInFinder()
+        } else if response == .alertSecondButtonReturn {
+            PermissionsManager.openAccessibilitySettings()
+        }
+    }
 }
 
 struct KeyFlipMenuView: View {
@@ -96,56 +133,83 @@ struct KeyFlipMenuView: View {
 
     var body: some View {
         Group {
-            if PermissionsManager.allGranted {
-                if appState.isMonitoring {
-                    Text("KeyFlip is active")
-                    Text("Select text, then tap Option (⌥)")
+            if PermissionsManager.canMonitorHotkey {
+                if HotkeyMonitor.shared.isRunning {
+                    Text(S.active)
+                    Text(S.activeHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if !PermissionsManager.hasInputMonitoring {
+                        Text(S.fallbackMode)
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
                 } else {
-                    Text("Monitoring failed to start")
+                    Text(S.monitoringFailed)
                         .font(.headline)
-                    Text("Quit and reopen KeyFlip after granting permissions.")
+                    Text(S.monitoringFailedHint)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             } else {
-                Text("Permissions required")
+                Text(S.permissionsRequired)
                     .font(.headline)
                 if !PermissionsManager.hasAccessibility {
-                    Button("Open Accessibility Settings…") {
+                    Text(S.accessibilityOff)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                    Button(S.revealInFinder) {
+                        PermissionsManager.revealAppInFinder()
+                    }
+                    Button(S.openAccessibility) {
                         PermissionsManager.openAccessibilitySettings()
                     }
+                    Text(S.dragAppHint)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(PermissionsManager.bundlePath)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(4)
                 }
                 if !PermissionsManager.hasInputMonitoring {
-                    Button("Open Input Monitoring Settings…") {
+                    Text(S.inputMonitoringOptional)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Button(S.openInputMonitoring) {
                         PermissionsManager.openInputMonitoringSettings()
                     }
                 }
-                Text("After granting, wait a moment or click Refresh.")
+                Text(S.afterGranting)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
             Divider()
 
-            Button("Refresh permissions") {
+            Button(S.refreshPermissions) {
                 appState.refreshPermissions()
             }
 
             Divider()
 
-            Button("Convert selection now") {
+            Button(S.convertNow) {
                 TextReplacer.shared.convertSelection()
             }
 
             Divider()
 
-            Button("About KeyFlip") {
+            Button(S.showDebugLog) {
+                NSWorkspace.shared.open(URL(fileURLWithPath: DebugLog.logFilePath))
+            }
+
+            Divider()
+
+            Button(S.about) {
                 showAboutPanel()
             }
 
-            Button("Quit KeyFlip") {
+            Button(S.quit) {
                 NSApplication.shared.terminate(nil)
             }
             .keyboardShortcut("q")
@@ -157,9 +221,9 @@ struct KeyFlipMenuView: View {
 
     private func showAboutPanel() {
         let options: [NSApplication.AboutPanelOptionKey: Any] = [
-            .applicationName: "KeyFlip",
+            .applicationName: S.appName,
             .applicationVersion: "0.1.0",
-            .credits: NSAttributedString(string: "Open-source Punto Switcher alternative"),
+            .credits: NSAttributedString(string: S.aboutCredits),
         ]
         NSApplication.shared.orderFrontStandardAboutPanel(options: options)
     }

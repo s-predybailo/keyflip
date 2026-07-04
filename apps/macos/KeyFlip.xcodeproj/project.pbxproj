@@ -12,6 +12,10 @@
 		A10000010000000000000003 /* HotkeyMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000003 /* HotkeyMonitor.swift */; };
 		A10000010000000000000004 /* TextReplacer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000004 /* TextReplacer.swift */; };
 		A10000010000000000000005 /* PermissionsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000005 /* PermissionsManager.swift */; };
+		A10000010000000000000006 /* DebugLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000007 /* DebugLog.swift */; };
+		A10000010000000000000008 /* Strings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000008 /* Strings.swift */; };
+		A1000001000000000000000A /* MenuBarIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000001000000000000000C /* MenuBarIcon.swift */; };
+		A10000010000000000000009 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000009 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +25,12 @@
 		A20000010000000000000004 /* TextReplacer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextReplacer.swift; sourceTree = "<group>"; };
 		A20000010000000000000005 /* PermissionsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsManager.swift; sourceTree = "<group>"; };
 		A20000010000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000010000000000000007 /* DebugLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugLog.swift; sourceTree = "<group>"; };
+		A20000010000000000000008 /* Strings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Strings.swift; sourceTree = "<group>"; };
+		A20000010000000000000009 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A2000001000000000000000A /* KeyFlip.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KeyFlip.entitlements; sourceTree = "<group>"; };
+		A2000001000000000000000B /* KeyFlip.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = KeyFlip.xcconfig; sourceTree = "<group>"; };
+		A2000001000000000000000C /* MenuBarIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarIcon.swift; sourceTree = "<group>"; };
 		A30000010000000000000001 /* KeyFlip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = KeyFlip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -38,9 +48,18 @@
 		A50000010000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				A50000010000000000000004 /* Config */,
 				A50000010000000000000002 /* KeyFlip */,
 				A50000010000000000000003 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		A50000010000000000000004 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				A2000001000000000000000B /* KeyFlip.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 		A50000010000000000000002 /* KeyFlip */ = {
@@ -51,6 +70,11 @@
 				A20000010000000000000003 /* HotkeyMonitor.swift */,
 				A20000010000000000000004 /* TextReplacer.swift */,
 				A20000010000000000000005 /* PermissionsManager.swift */,
+				A20000010000000000000007 /* DebugLog.swift */,
+				A20000010000000000000008 /* Strings.swift */,
+				A2000001000000000000000C /* MenuBarIcon.swift */,
+				A20000010000000000000009 /* Assets.xcassets */,
+				A2000001000000000000000A /* KeyFlip.entitlements */,
 				A20000010000000000000006 /* Info.plist */,
 			);
 			path = KeyFlip;
@@ -73,6 +97,7 @@
 			buildPhases = (
 				A70000010000000000000001 /* Sources */,
 				A40000010000000000000001 /* Frameworks */,
+				A70000010000000000000002 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -95,9 +120,10 @@
 			};
 			buildConfigurationList = A80000010000000000000001 /* Build configuration list for PBXProject "KeyFlip" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = en;
+			developmentRegion = ru;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				ru,
 				en,
 				Base,
 			);
@@ -121,6 +147,17 @@
 				A10000010000000000000003 /* HotkeyMonitor.swift in Sources */,
 				A10000010000000000000004 /* TextReplacer.swift in Sources */,
 				A10000010000000000000005 /* PermissionsManager.swift in Sources */,
+				A10000010000000000000006 /* DebugLog.swift in Sources */,
+				A10000010000000000000008 /* Strings.swift in Sources */,
+				A1000001000000000000000A /* MenuBarIcon.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000010000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000009 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -164,7 +201,9 @@
 		};
 		AA0000010000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2000001000000000000000B /* KeyFlip.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KeyFlip/KeyFlip.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -184,7 +223,9 @@
 		};
 		AA0000010000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A2000001000000000000000B /* KeyFlip.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = KeyFlip/KeyFlip.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;

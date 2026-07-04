@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>en</string>
+    <string>ru</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -11,6 +11,8 @@
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
+    <string>KeyFlip</string>
+    <key>CFBundleDisplayName</key>
     <string>KeyFlip</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
@@ -23,8 +25,8 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 KeyFlip Contributors. MIT License.</string>
+    <string>Copyright © 2026 KeyFlip Contributors. Лицензия MIT.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>KeyFlip needs to read and replace selected text in other applications.</string>
+    <string>KeyFlip нужен доступ для чтения и замены выделенного текста в других приложениях.</string>
 </dict>
 </plist>
