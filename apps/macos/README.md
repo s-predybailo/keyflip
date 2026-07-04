@@ -1,63 +1,69 @@
-# KeyFlip for macOS
+# KeyFlip для macOS
 
-Native menu bar app that converts selected text between US QWERTY and Russian ЙЦУКЕН layouts.
+Приложение в строке меню: конвертирует выделенный текст между раскладками QWERTY и ЙЦУКЕН.
 
-## Requirements
+## Требования
 
-- macOS 13 (Ventura) or later
+- macOS 13 (Ventura) или новее
 - Xcode 15+
 
-## Build
-
-### Xcode
-
-1. Open `KeyFlip.xcodeproj`
-2. Select the **KeyFlip** scheme
-3. Product → Run (⌘R)
-
-### Command line
+## Сборка
 
 ```bash
-chmod +x build_app.sh
+chmod +x build_app.sh install_app.sh
 ./build_app.sh
 ```
 
-Output: `build/KeyFlip.app`
+Результат: `build/KeyFlip.app`
 
-## Permissions
+## Установка (рекомендуется)
 
-On first launch KeyFlip requests:
+Чтобы **разрешения не сбрасывались** при каждой пересборке:
 
-| Permission | Why |
-|------------|-----|
-| Accessibility | Read and replace selected text via AX API |
-| Input Monitoring | Listen for Option (⌥) hotkey globally |
+```bash
+./install_app.sh
+```
 
-Use the menu bar item → **Open … Settings** if permissions were denied.
+Скрипт копирует приложение в `/Applications/KeyFlip.app`. Выдайте Универсальный доступ **один раз** для этого пути — при обновлениях перезаписывается тот же файл.
 
-## How it works
+### Стабильная подпись (для разработчиков)
 
-1. **Option released** (without other keys) triggers conversion
-2. Try **Accessibility API** — replace `kAXSelectedTextAttribute` directly
-3. Fallback: simulate ⌘C → convert → ⌘V, restoring clipboard
-4. Conversion logic mirrors `crates/layout-core` (Swift port in `LayoutConverter.swift`)
+С ad-hoc подписью macOS может требовать заново выдавать разрешения после каждой сборки. Чтобы этого избежать:
 
-Synthetic keyboard events are tagged so the hotkey monitor ignores them.
+1. Откройте `Config/KeyFlip.xcconfig`
+2. Раскомментируйте и укажите `DEVELOPMENT_TEAM` (ID команды из Xcode)
+3. Пересоберите — подпись Apple Development сохраняет доверие TCC между сборками
 
-## Distribution
+## Разрешения
 
-The app is not sandboxed (required for global hotkeys). Distribute as a signed `.dmg` outside the Mac App Store.
+| Разрешение | Зачем |
+|------------|-------|
+| Универсальный доступ | Читать и заменять выделенный текст |
+| Мониторинг ввода | Надёжнее ловить клавишу Option (необязательно) |
 
-## Troubleshooting
+**Важно:** macOS привязывает разрешение к **конкретному файлу** `.app`, а не к имени. Не запускайте копию из DerivedData, если разрешение выдано для `build/KeyFlip.app` или `/Applications/KeyFlip.app`.
 
-### Option does nothing
+## Использование
 
-1. Open the KeyFlip menu bar item — it should say **"KeyFlip is active"**. If it says **"Monitoring failed to start"**, quit KeyFlip completely (⌘Q from menu) and reopen it after granting permissions.
-2. In **System Settings → Privacy & Security**, enable KeyFlip for both **Accessibility** and **Input Monitoring**.
-3. After granting permissions, macOS often requires an **app restart** — the event tap cannot start until then.
-4. Select mistyped text **before** pressing Option (e.g. highlight `Ghbdtn`, then tap ⌥ once).
-5. Open **Console.app**, filter by `KeyFlip`, and look for log lines when pressing Option.
+1. Выделите текст с неправильной раскладкой (например, `Ghbdtn`)
+2. Нажмите **Option (⌥)** один раз
+3. Получите `Привет`
 
-### Permissions granted but still inactive
+## Как это работает
 
-Menu bar apps do not always receive focus when you return from System Settings. KeyFlip polls every 1.5 s automatically; you can also click **Refresh permissions** in the menu.
+1. При **нажатии** Option текст захватывается сразу (до потери выделения)
+2. При **отпускании** Option — конвертация и замена
+3. Сначала Accessibility API, затем буфер обмена и ввод Unicode
+
+## Устранение неполадок
+
+### Option ничего не делает
+
+1. Меню → должно быть **«KeyFlip активен»**
+2. **Показать в Finder** → удалите старые KeyFlip из Универсального доступа → перетащите актуальный `.app`
+3. Полностью закройте KeyFlip (⌘Q) и откройте снова
+4. Журнал: меню → **Показать журнал отладки** (`~/Library/Logs/KeyFlip/KeyFlip.log`)
+
+## Распространение
+
+Приложение не sandboxed (нужно для глобальных хоткеев). Распространяйте как подписанный `.dmg` вне Mac App Store.

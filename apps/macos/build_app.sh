@@ -2,31 +2,40 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+MACOS_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$ROOT/apps/macos/KeyFlip.xcodeproj"
 SCHEME="KeyFlip"
 BUILD_DIR="$ROOT/apps/macos/build"
 LOG="$BUILD_DIR/build.log"
+APP="$BUILD_DIR/KeyFlip.app"
 
 mkdir -p "$BUILD_DIR"
 
-echo "Building KeyFlip..."
+if [[ -x "$MACOS_DIR/render_icons.sh" && -f "$MACOS_DIR/KeyFlip/Assets.xcassets/AppIcon.appiconset/AppIcon.svg" ]]; then
+  "$MACOS_DIR/render_icons.sh"
+fi
+
+echo "Сборка KeyFlip..."
 if ! xcodebuild \
   -project "$PROJECT" \
   -scheme "$SCHEME" \
   -configuration Release \
-  -derivedDataPath "$BUILD_DIR/DerivedData" \
   build 2>&1 | tee "$LOG"; then
   echo ""
-  echo "=== BUILD FAILED — errors: ==="
+  echo "=== ОШИБКА СБОРКИ ==="
   grep -E "error:" "$LOG" || true
   exit 1
 fi
 
-APP="$BUILD_DIR/DerivedData/Build/Products/Release/KeyFlip.app"
 if [[ -d "$APP" ]]; then
-  rm -rf "$BUILD_DIR/KeyFlip.app"
-  cp -R "$APP" "$BUILD_DIR/KeyFlip.app"
-  echo "Built: $BUILD_DIR/KeyFlip.app"
+  echo ""
+  echo "Собрано: $APP"
+  echo ""
+  echo "Чтобы разрешения не сбрасывались при обновлениях:"
+  echo "  ./install_app.sh   — установить в /Applications/KeyFlip.app"
+  echo ""
+  echo "Или укажите DEVELOPMENT_TEAM в Config/KeyFlip.xcconfig (подпись Apple Development)."
 else
-  echo "Build finished — locate KeyFlip.app under $BUILD_DIR/DerivedData"
+  echo "Ожидался файл: $APP"
+  exit 1
 fi

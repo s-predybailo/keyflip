@@ -1,61 +1,80 @@
 # KeyFlip
 
-Open-source alternative to Punto Switcher. Converts text typed in the wrong keyboard layout — `Ghbdtn` → `Привет`.
+Открытая альтернатива Punto Switcher. Конвертирует текст, набранный в неправильной раскладке — `Ghbdtn` → `Привет`.
 
-## Features (v0.1)
+## Скачать
 
-- Select mistyped text and press **Option (⌥)** to convert between English (QWERTY) and Russian (ЙЦУКЕН)
-- Menu bar app — no Dock icon
-- Works via Accessibility API with clipboard fallback
+**[Releases → скачать KeyFlip.dmg](https://github.com/s-predybailo/keyflip/releases)**
 
-## Quick start (macOS)
+Инструкция по установке: [docs/INSTALL.ru.md](docs/INSTALL.ru.md)
 
-1. Open `apps/macos/KeyFlip.xcodeproj` in Xcode 15+ (or run `./apps/macos/build_app.sh`)
-2. Build and run (⌘R)
-3. Grant permissions when prompted:
-   - **Accessibility** — read/replace selected text
-   - **Input Monitoring** — detect the Option hotkey
-4. Select mistyped text in any app and press **Option**
+## Возможности (v0.1)
 
-## Usage
+- Выделите текст и нажмите **Option (⌥)** — конвертация между QWERTY и ЙЦУКЕН
+- Приложение в строке меню — без иконки в Dock
+- Работает через Универсальный доступ с запасным вариантом через буфер обмена
+
+## Быстрый старт
+
+1. Скачайте DMG из [Releases](https://github.com/s-predybailo/keyflip/releases)
+2. Перетащите KeyFlip в **Программы**
+3. Выдайте **Универсальный доступ** и **Мониторинг ввода**
+4. Выделите `Ghbdtn` и нажмите **Option**
+
+## Примеры
 
 ```
-Ghbdtn     →  Привет
-Привет     →  Ghbdtn
+Ghbdtn        →  Привет
+Привет        →  Ghbdtn
 Ghbdtn, vbh!  →  Привет, мир!
 ```
 
-## Project structure
+## Структура проекта
 
 ```
 keyflip/
-├── crates/layout-core/   # Rust conversion library (QWERTY ↔ ЙЦУКЕН)
-├── apps/macos/           # macOS menu bar app (Swift)
-└── .github/workflows/    # CI
+├── crates/layout-core/   # Rust-библиотека конвертации (QWERTY ↔ ЙЦУКЕН)
+├── apps/macos/           # macOS-приложение (Swift)
+├── docs/                 # Инструкции для пользователей и релизов
+└── .github/workflows/    # CI и публикация релизов
 ```
 
-## Development
+## Разработка
 
-### Rust core
+### Rust
 
 ```bash
 cargo test
 ```
 
-### macOS app
+### macOS
 
-Requires macOS 13+ and Xcode. See [apps/macos/README.md](apps/macos/README.md).
+```bash
+./apps/macos/build_app.sh
+./apps/macos/install_app.sh   # установка в /Applications
+```
+
+Подробнее: [apps/macos/README.md](apps/macos/README.md)
+
+### Релиз на GitHub
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+См. [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md)
 
 ## Roadmap
 
-| Version | Feature |
-|---------|---------|
-| v0.1 | Hotkey + selected text (macOS) |
-| v0.2 | Convert last typed word without selection |
-| v0.3 | Auto-correct on space + dictionary |
+| Версия | Функция |
+|--------|---------|
+| v0.1 | Хоткей + выделенный текст (macOS) |
+| v0.2 | Конвертация последнего слова без выделения |
+| v0.3 | Автоисправление по пробелу + словарь |
 | v0.4 | Linux |
 | v0.5 | Windows |
 
-## License
+## Лицензия
 
-MIT — see [LICENSE](LICENSE).
+MIT — см. [LICENSE](LICENSE).

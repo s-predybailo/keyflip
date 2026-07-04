@@ -23,5 +23,9 @@ jobs:
         run: |
           chmod +x apps/macos/build_app.sh
           apps/macos/build_app.sh
-      - name: Verify app bundle
-        run: test -d apps/macos/build/KeyFlip.app
+      - name: Verify DMG can be created
+        run: |
+          chmod +x apps/macos/create_dmg.sh apps/macos/sign_app.sh
+          apps/macos/sign_app.sh
+          apps/macos/create_dmg.sh
+          test -f apps/macos/build/KeyFlip-*.dmg
