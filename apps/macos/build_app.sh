@@ -12,7 +12,7 @@ APP="$BUILD_DIR/KeyFlip.app"
 mkdir -p "$BUILD_DIR"
 
 if [[ -x "$MACOS_DIR/render_icons.sh" && -f "$MACOS_DIR/KeyFlip/Assets.xcassets/AppIcon.appiconset/AppIcon.svg" ]]; then
-  "$MACOS_DIR/render_icons.sh"
+  "$MACOS_DIR/render_icons.sh" || true
 fi
 
 echo "Сборка KeyFlip..."

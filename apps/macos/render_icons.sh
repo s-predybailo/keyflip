@@ -11,6 +11,11 @@ if [[ ! -f "$SVG" ]]; then
   exit 1
 fi
 
+if ! command -v rsvg-convert >/dev/null 2>&1; then
+  echo "rsvg-convert not found — using committed PNG icons (brew install librsvg to regenerate)"
+  exit 0
+fi
+
 render() {
   local size="$1"
   local out="$2"
